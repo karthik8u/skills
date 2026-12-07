@@ -15,7 +15,15 @@ One exchange is one command; give it a ten-minute timeout, since it waits for th
 ~/.agents/skills/talk/talk.py ask "<your line>" --hint "<names and terms the answer may use>"
 ```
 
-It speaks the line, plays a high tone, listens until the user has been quiet for 2.5 seconds, plays a low tone, and prints what they said. Both models run on this machine.
+It speaks the line, plays a high tone, listens until the user has been quiet for 2.5 seconds, plays a low tone, and prints what they said. Both models run locally.
+
+## Requirements
+
+Self-contained: `read-aloud` (the speech engine) is bundled next to `talk.py`.
+
+- Python packages: `faster-whisper`, `numpy` (a GPU is used when available, CPU otherwise)
+- PulseAudio (`parec`/`pacat`) and a microphone
+- Speech: the bundled `read-aloud` uses a local Breeze TTS 2 server (`breeze-tts.service`, voices in `~/.local/share/breeze-tts/voices/`) with a Piper fallback (`~/.local/share/piper/`); configure voice/instruction in `~/.config/read-aloud/config.json`. See `README.md`.
 
 - `say "<line>"` speaks without listening: a sign-off, or a remark before a long piece of work.
 - `--silence 4` gives a user who thinks aloud more room.

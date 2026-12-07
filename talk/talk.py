@@ -1,11 +1,13 @@
-#!/home/karthik_mekala/.local/share/claude-talk/venv/bin/python
+#!/usr/bin/env python3
 """Speak a line with the local read-aloud voice, then print what the person answered.
 
   talk.py ask "question"   speak, listen on the default mic, print the transcript
   talk.py say "line"       speak only
   talk.py listen           listen only
 
-Both models run on this machine: read-aloud's voice and Whisper.
+Both models run locally: read-aloud's voice (bundled alongside this script) and
+Whisper. Requires the Python packages faster-whisper and numpy, pactl/PulseAudio,
+and ffmpeg (only for --wav).
 """
 import argparse
 import math
@@ -17,7 +19,18 @@ import threading
 import time
 
 RATE = 16000
-READ_ALOUD = Path.home() / ".local/bin/read-aloud"
+
+
+def find_read_aloud():
+    """Prefer the copy bundled in this skill; fall back to a system install."""
+    for candidate in (Path(__file__).resolve().parent / "read-aloud",
+                      Path.home() / ".local/bin/read-aloud"):
+        if candidate.exists():
+            return candidate
+    sys.exit("read-aloud not found: expected it next to talk.py or in ~/.local/bin")
+
+
+READ_ALOUD = find_read_aloud()
 
 
 def use_gpu_libraries():

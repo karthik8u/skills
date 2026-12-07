@@ -1,0 +1,199 @@
+#!/usr/bin/python
+"""Read the Wayland selection with local Breeze TTS 2 speech (Piper fallback); --stop cancels it."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import uuid
+
+SCRIPT = str(Path(__file__).resolve())
+BASE = Path.home() / '.local/share/piper'
+BREEZE = Path.home() / '.local/share/breeze-tts'
+BREEZE_URL = 'http://127.0.0.1:7860'
+CONFIG = Path.home() / '.config/read-aloud/config.json'
+STATE = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}')) / 'piper-read-aloud'
+STATE.mkdir(mode=0o700, exist_ok=True)
+
+def notify(message):
+    subprocess.run(['notify-send', 'Read aloud', message], check=False)
+
+def chunks(text, limit=400):
+    """Group sentences into requests well under the server's generation cap."""
+    # Terminal selections hard-wrap lines; keep only blank-line paragraph breaks.
+    paragraphs = [' '.join(p.split()) for p in re.split(r'\n\s*\n', text)]
+    for paragraph in filter(None, paragraphs):
+        current = ''
+        for sentence in re.split(r'(?<=[.!?])\s+', paragraph):
+            if current and len(current) + len(sentence) > limit:
+                yield current
+                current = ''
+            current = f'{current} {sentence}'.strip()
+        if current:
+            yield current
+
+def breeze_request(text, config):
+    """Stream one chunk as 24 kHz mono s16le PCM in the configured cloned voice."""
+    boundary = uuid.uuid4().hex
+    fields = {'text': text, 'ref_text': (BREEZE / 'voices/reference.txt').read_text().strip(),
+              'seed': '42'}
+    if config.get('instruction'):
+        fields |= {'instruction': config['instruction'], 'cfg_scale': '3'}
+    body = b''.join(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"'
+                    f'\r\n\r\n{value}\r\n'.encode() for name, value in fields.items())
+    body += (f'--{boundary}\r\nContent-Disposition: form-data; name="ref_audio"; filename="ref.wav"'
+             '\r\nContent-Type: audio/wav\r\n\r\n').encode()
+    body += (BREEZE / f'voices/{config.get("voice", "male")}.wav').read_bytes()
+    body += f'\r\n--{boundary}--\r\n'.encode()
+    return urllib.request.urlopen(urllib.request.Request(
+        f'{BREEZE_URL}/v1/audio/speech', data=body,
+        headers={'Content-Type': f'multipart/form-data; boundary={boundary}'}), timeout=30)
+
+def user_manager(*command):
+    """Reach the login session's user manager, even from Prism's private runtime dir."""
+    uid = os.getuid()
+    env = dict(os.environ, XDG_RUNTIME_DIR=f'/run/user/{uid}',
+               DBUS_SESSION_BUS_ADDRESS=f'unix:path=/run/user/{uid}/bus')
+    return subprocess.run(command, env=env, check=False, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+def user_systemctl(*args):
+    return user_manager('systemctl', '--user', *args)
+
+def breeze_ready():
+    try:
+        urllib.request.urlopen(f'{BREEZE_URL}/health', timeout=2).close()
+        return True
+    except OSError:
+        return False
+
+def unload_breeze_later(config):
+    """Free the GPU once Breeze has sat idle; each read pushes the deadline back."""
+    user_systemctl('stop', 'breeze-tts-idle.timer')
+    minutes = config.get('unload_after_minutes', 10)
+    if minutes:
+        user_manager('systemd-run', '--user', '--unit=breeze-tts-idle', '--collect',
+                     f'--on-active={minutes}min', '--description=Unload idle Breeze TTS',
+                     'systemctl', '--user', 'stop', 'breeze-tts.service')
+
+def speak_breeze(text):
+    config = json.loads(CONFIG.read_text()) if CONFIG.exists() else {}
+    # Breeze holds ~8 GB of VRAM, so it is loaded on demand (~13 s) and
+    # unloaded after unload_after_minutes idle (0 keeps it loaded).
+    user_systemctl('stop', 'breeze-tts-idle.timer')
+    if not breeze_ready():
+        if not user_systemctl('start', '--no-block', 'breeze-tts.service'):
+            return False
+        notify('Loading voice…')
+        deadline = time.monotonic() + 60
+        while not breeze_ready():
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.5)
+    try:
+        return play_breeze(text, config)
+    finally:
+        unload_breeze_later(config)
+
+def play_breeze(text, config):
+    # PulseAudio honors Prism's PULSE_SINK and PULSE_PROP session routing.
+    player = subprocess.Popen(['pacat', '--raw', '--rate=24000', '--format=s16le',
+                               '--channels=1', '--client-name=read-aloud'],
+                              stdin=subprocess.PIPE)
+    # Generation runs only slightly faster than real time; hold back the first
+    # second so playback never underruns between chunks.
+    pending = b''
+    started = False
+    for chunk in chunks(text):
+        with breeze_request(chunk, config) as response:
+            while data := response.read(4800):
+                if started:
+                    player.stdin.write(data)
+                    continue
+                pending += data
+                if len(pending) >= 48000:
+                    player.stdin.write(pending)
+                    started = True
+    if not started:
+        player.stdin.write(pending)
+    player.stdin.close()
+    player.wait()
+    return True
+
+if '--worker' in sys.argv:
+    text = sys.stdin.read()
+    # Piper only stands in when the Breeze server is down; a mid-read failure
+    # would otherwise restart the whole selection in a different voice.
+    try:
+        if speak_breeze(text):
+            sys.exit(0)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f'Breeze TTS failed: {error}', file=sys.stderr)
+        notify('Speech failed. See piper-read-aloud/speech.log in your runtime directory.')
+        sys.exit(1)
+    with tempfile.TemporaryDirectory(prefix='speech-', dir=STATE) as directory:
+        wav = str(Path(directory) / 'speech.wav')
+        try:
+            subprocess.run([str(BASE / 'venv/bin/python'), '-m', 'piper',
+                            '-m', str(BASE / 'voices/en_US-lessac-medium.onnx'),
+                            '-f', wav], input=text, text=True, check=True)
+            # PulseAudio honors Prism's PULSE_SINK and PULSE_PROP session routing.
+            subprocess.run(['paplay', wav], check=True)
+        except subprocess.CalledProcessError:
+            notify('Speech failed. See piper-read-aloud/speech.log in your runtime directory.')
+    sys.exit(0)
+
+with (STATE / 'lock').open('w') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    pidfile = STATE / 'pid'
+    stopped = False
+    try:
+        pid = int(pidfile.read_text())
+        args = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
+        if SCRIPT.encode() in args and b'--worker' in args:
+            os.killpg(pid, signal.SIGTERM)
+            stopped = True
+    except (OSError, ValueError):
+        pass
+    pidfile.unlink(missing_ok=True)
+    if '--stop' in sys.argv or ('--toggle' in sys.argv and stopped):
+        sys.exit(0)
+    # Karabiner releases the forwarded key before its synthetic modifiers.
+    # Let that chord finish before injecting the terminal's copy shortcut.
+    time.sleep(0.25)
+    # Foot's current highlight and Wayland's primary selection can differ,
+    # especially when terminal applications publish selections via OSC 52.
+    # Ask the focused terminal to copy its highlight before reading clipboard.
+    window = json.loads(subprocess.check_output(['hyprctl', '-j', 'activewindow']))
+    terminal = window.get('class', '').lower() in ('foot', 'org.omarchy.agent')
+    if terminal:
+        copied = subprocess.run(
+            ['hyprctl', 'eval',
+             'hl.dispatch(hl.dsp.send_key_state({mods="CTRL", key="Insert", state="down"})); '
+             'hl.timer(function() '
+             'hl.dispatch(hl.dsp.send_key_state({mods="CTRL", key="Insert", state="up"})) '
+             'end, {timeout=50, type="oneshot"})'],
+            capture_output=True, text=True, timeout=3)
+        if copied.returncode != 0:
+            notify('Could not copy the terminal selection. Select the text and try again.')
+            sys.exit(1)
+        time.sleep(0.15)
+    result = subprocess.run(['wl-paste', '--no-newline', '--type', 'text']
+                            + ([] if terminal else ['--primary']),
+                            capture_output=True, text=True, timeout=3)
+    if result.returncode or not result.stdout.strip():
+        notify('Highlight text in your terminal first, then press the reading shortcut.')
+        sys.exit(1)
+    with (STATE / 'speech.log').open('w') as log:
+        process = subprocess.Popen([sys.executable, SCRIPT, '--worker'],
+                                   stdin=subprocess.PIPE, stdout=log, stderr=log,
+                                   start_new_session=True, text=True)
+        pidfile.write_text(str(process.pid))
+        process.stdin.write(result.stdout)
+        process.stdin.close()
