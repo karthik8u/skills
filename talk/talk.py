@@ -7,7 +7,8 @@
 
 Both models run locally: read-aloud's voice (bundled alongside this script) and
 Whisper. Requires the Python packages faster-whisper and numpy, pactl/PulseAudio,
-and ffmpeg (only for --wav).
+and ffmpeg (only for --wav). When ~/.local/share/claude-talk/venv exists, the script
+runs under its Python, so the packages can live there.
 """
 import argparse
 import math
@@ -19,6 +20,10 @@ import threading
 import time
 
 RATE = 16000
+VENV = Path.home() / ".local/share/claude-talk/venv"
+
+if (VENV / "bin/python").exists() and Path(sys.prefix) != VENV:
+    os.execv(VENV / "bin/python", [str(VENV / "bin/python"), *sys.argv])
 
 
 def find_read_aloud():
