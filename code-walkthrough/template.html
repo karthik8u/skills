@@ -1,0 +1,253 @@
+<title>FEATURE Walkthrough</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a reading column with a sticky contents list beside it on wide screens; one column on a phone. */
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --sunk: #edf0f5;
+  --fg: #1a2030; --muted: #586176; --line: #dde2ea;
+  --accent: #2b59c3; --accent-soft: #e4ebfb;
+  --ok: #1c7548; --ok-soft: #e1f3e9;
+  --warn: #9a5200; --warn-soft: #fbefdc;
+  --stop: #a8322a; --stop-soft: #fbe6e3;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141b; --surface: #191e28; --sunk: #141821;
+    --fg: #e5e9f1; --muted: #9ba5b8; --line: #2a3140;
+    --accent: #8eaeff; --accent-soft: #1e2a47;
+    --ok: #62cf9a; --ok-soft: #16301f;
+    --warn: #efb463; --warn-soft: #33260f;
+    --stop: #f0928a; --stop-soft: #3a1b18;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141b; --surface: #191e28; --sunk: #141821;
+  --fg: #e5e9f1; --muted: #9ba5b8; --line: #2a3140;
+  --accent: #8eaeff; --accent-soft: #1e2a47;
+  --ok: #62cf9a; --ok-soft: #16301f;
+  --warn: #efb463; --warn-soft: #33260f;
+  --stop: #f0928a; --stop-soft: #3a1b18;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); }
+.page {
+  max-width: 1120px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px;
+}
+@media (min-width: 1000px) { .page { grid-template-columns: 210px minmax(0, 1fr); } }
+nav.toc { display: none; }
+@media (min-width: 1000px) {
+  nav.toc { display: block; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 14px; }
+}
+nav.toc p { margin: 0 0 8px; font: 600 12px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+nav.toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+nav.toc a { display: block; padding: 5px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+nav.toc a:hover { color: var(--fg); background: var(--sunk); }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { min-width: 0; display: grid; gap: 56px; }
+header h1 { font: 600 clamp(28px, 5vw, 40px)/1.15 var(--display); margin: 0 0 12px; text-wrap: balance; }
+header p { margin: 0; max-width: 65ch; color: var(--muted); font-size: 17px; }
+.meta { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; font: 13px var(--mono); color: var(--muted); }
+.meta span { background: var(--sunk); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+section { display: grid; gap: 16px; min-width: 0; scroll-margin-top: 24px; }
+h2 { font: 600 24px/1.25 var(--display); margin: 0; text-wrap: balance; }
+h3 { font: 600 17px/1.3 var(--body); margin: 8px 0 0; }
+p, ul, ol { margin: 0; max-width: 68ch; }
+ul, ol { padding-left: 22px; display: grid; gap: 6px; }
+code { font: .88em var(--mono); background: var(--sunk); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 13px/1.55 var(--mono); }
+pre code { background: none; border: 0; padding: 0; font: inherit; overflow-wrap: normal; }
+.file { font: 500 12.5px var(--mono); color: var(--muted); margin-bottom: -8px; }
+.note { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; max-width: 68ch; }
+.note.warn { border-color: var(--warn); background: var(--warn-soft); }
+.c { color: var(--muted); }
+
+/* The path of one save */
+.path { list-style: none; padding: 0; display: grid; gap: 0; max-width: none; }
+.path li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding-bottom: 18px; position: relative; }
+.path li::before { content: ""; position: absolute; left: 16px; top: 34px; bottom: 0; width: 2px; background: var(--line); }
+.path li:last-child { padding-bottom: 0; }
+.path li:last-child::before { display: none; }
+.path .n { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--surface); display: grid; place-items: center; font: 600 14px var(--display); }
+.path b { display: block; }
+.path span.where { font: 12.5px var(--mono); color: var(--muted); }
+.path p { color: var(--muted); font-size: 15px; }
+
+/* Status explorer */
+.explorer { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 16px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tabs button { font: 500 14px var(--mono); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--sunk); color: var(--fg); cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.bar { display: flex; align-items: center; gap: 10px; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 14px; flex-wrap: wrap; }
+.bar .proj { font-weight: 600; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.pill i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; display: inline-block; }
+.pill[data-tone="ok"] { color: var(--ok); } .pill[data-tone="busy"] { color: var(--muted); } .pill[data-tone="warn"] { color: var(--warn); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 0; }
+.facts div { min-width: 0; }
+.facts dt { font: 600 12px var(--body); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.facts dd { margin: 0; font-size: 15px; }
+
+/* Tables */
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th { font: 600 12px var(--body); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); background: var(--sunk); white-space: nowrap; }
+td.v { font: 500 13px var(--mono); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; font: 500 12.5px var(--mono); border-radius: 5px; padding: 1px 7px; white-space: nowrap; }
+.tag.ok { background: var(--ok-soft); color: var(--ok); } .tag.warn { background: var(--warn-soft); color: var(--warn); } .tag.stop { background: var(--stop-soft); color: var(--stop); }
+.seq { min-width: 640px; }
+.seq td:nth-child(3) { background: var(--sunk); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.two > div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.two h3 { margin: 0; }
+.two p { font-size: 15px; }
+</style>
+
+<div class="page">
+<nav class="toc" aria-label="Contents">
+  <p>Contents</p>
+  <ol>
+    <li><a href="#big-picture">The big picture</a></li>
+    <li><a href="#one-action">One action, start to finish</a></li>
+  </ol>
+</nav>
+
+<main>
+<header>
+  <h1>FEATURE, explained</h1>
+  <p>Two sentences: what the change does for the person using the product, and how this page is ordered.</p>
+  <div class="meta"><span>branch-name</span><span>at abc1234</span><span>N files</span></div>
+</header>
+
+<section id="big-picture">
+  <h2>The big picture</h2>
+  <p>What was true before, and what is true now.</p>
+  <ul>
+    <li><b>An idea the design rests on.</b> One or two sentences.</li>
+  </ul>
+</section>
+
+<!-- PATH: the spine. One step per piece of code the action passes through. -->
+<section id="one-action">
+  <h2>One action, start to finish</h2>
+  <ol class="path">
+    <li><span class="n">1</span><div><b>What happens</b><span class="where">path/to/file.ts</span><p>One or two plain sentences.</p></div></li>
+    <li><span class="n">2</span><div><b>What happens next</b><span class="where">path/to/other.ts</span><p>One or two plain sentences.</p></div></li>
+  </ol>
+</section>
+
+<!-- EXCERPT: path above, real code, muted comments on the lines that matter. -->
+<section id="one-side">
+  <h2>One side of the change</h2>
+  <h3>A behaviour</h3>
+  <p>The behaviour first, then the code.</p>
+  <p class="file">path/to/file.ts</p>
+<pre><code>const value = compute(input);   <span class="c">// why this line matters</span></code></pre>
+  <p class="note">A point the reader must not miss.</p>
+</section>
+
+<!-- CHECK TABLE: ordered checks, each with its one outcome. Tags: ok, warn, stop. -->
+<section id="checks">
+  <h2>The checks, in order</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>Check</th><th>If it fails</th></tr></thead>
+    <tbody>
+      <tr><td class="v">1</td><td>What is checked</td><td><span class="tag stop">refused</span></td></tr>
+      <tr><td class="v">2</td><td>The last step</td><td><span class="tag ok">done</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- EXPLORER: a small fixed set of states, outcomes or modes. Fill `states` in the script. -->
+<section id="states">
+  <h2>The states</h2>
+  <div class="explorer">
+    <div class="tabs" id="state-tabs" role="group" aria-label="State"></div>
+    <div class="bar"><span class="proj">Where it shows</span><span class="pill" id="state-pill"></span></div>
+    <dl class="facts">
+      <div><dt>Why you are here</dt><dd id="state-why"></dd></div>
+      <div><dt>What happens next</dt><dd id="state-next"></dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- SEQUENCE: two actors interleaving around shared state (middle column). -->
+<section id="scenario">
+  <h2>A hard case</h2>
+  <div class="scroll"><table class="seq">
+    <thead><tr><th>Step</th><th>Actor A</th><th>Shared state</th><th>Actor B</th></tr></thead>
+    <tbody>
+      <tr><td class="v">1</td><td>Does something</td><td class="v">value 4</td><td></td></tr>
+      <tr><td class="v">2</td><td></td><td class="v">4 → 5</td><td>Does something <span class="tag ok">ok</span></td></tr>
+    </tbody>
+  </table></div>
+  <!-- CARDS: two or three choices or outcomes side by side. -->
+  <div class="two">
+    <div><h3>One choice</h3><p>What it does and what it costs.</p></div>
+    <div><h3>The other</h3><p>What it does and what it costs.</p></div>
+  </div>
+</section>
+
+<section id="limits">
+  <h2>Known limits</h2>
+  <ul><li><b>A limit.</b> What is not handled.</li></ul>
+  <p class="note warn"><b>Something to decide on.</b> A leftover or risk found while reading.</p>
+</section>
+</main>
+</div>
+
+<script>
+(function () {
+  // tone: "ok", "busy" or "warn"
+  var states = [
+    { id: "first", tone: "ok", label: "What shows", why: "Cause.", next: "What follows." },
+    { id: "second", tone: "warn", label: "What shows", why: "Cause.", next: "What follows." }
+  ];
+  var tabs = document.getElementById("state-tabs");
+  var pill = document.getElementById("state-pill");
+  if (!tabs) return;
+  function show(state) {
+    Array.prototype.forEach.call(tabs.children, function (button) {
+      button.setAttribute("aria-pressed", String(button.dataset.id === state.id));
+    });
+    pill.dataset.tone = state.tone;
+    pill.innerHTML = "<i></i>";
+    pill.appendChild(document.createTextNode(state.label));
+    document.getElementById("state-why").textContent = state.why;
+    document.getElementById("state-next").textContent = state.next;
+  }
+  states.forEach(function (state) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.id = "state-" + state.id;
+    button.dataset.id = state.id;
+    button.textContent = state.id;
+    button.addEventListener("click", function () { show(state); });
+    tabs.appendChild(button);
+  });
+  show(states[0]);
+})();
+</script>
+
+<!--
+When each component earns its place:
+- PATH: always, when one action can be traced through the change. Numbers mean real order.
+- EXCERPT: wherever a few lines carry a step. Not for code the reader can guess.
+- CHECK TABLE: a sequence of validations or guards with distinct outcomes.
+- EXPLORER: three to seven named states, outcomes or modes. Open it on the most interesting one. Drop the script with it.
+- SEQUENCE: a race, conflict or hand-off between two actors.
+- CARDS: a choice the user or the code makes between two or three paths.
+- Plain tables: supporting changes (what, where, why) and tests (file, what it proves).
+Keep the contents list in step with the sections. Remove this comment before publishing.
+-->
