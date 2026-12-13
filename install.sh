@@ -44,7 +44,8 @@ fi
 for other in "${others[@]}"; do
   read -r source name <<<"$other"
   # "codex" stands for every agent that reads ~/.agents/skills; Claude Code gets a link to that copy.
-  npx --yes skills add "$source" --global --skill "$name" --agent claude-code codex --yes
+  # The installer reads its input, which would swallow the rest of a script piped into a shell.
+  npx --yes skills add "$source" --global --skill "$name" --agent claude-code codex --yes </dev/null
 done
 
 command -v hunk >/dev/null ||
