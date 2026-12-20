@@ -1,0 +1,64 @@
+{
+  "pr": 56,
+  "url": "https://github.com/example/taskboard/pull/56",
+  "subject": "Reorder cards by dragging, with labels and a phone layout",
+  "name": "Board reordering walkthrough",
+  "lede": "A conversation about what the pull request changes, what it leaves for later and where to start reviewing.",
+  "author": "Claude",
+  "pronunciations": { "Taskboard": "task board" },
+  "screenshots": {
+    "board": {
+      "path": "/boards/spring-launch",
+      "size": [1504, 940],
+      "steps": [{ "click": "button[aria-label^='Write the announcement']" }],
+      "alt": "The board with a card selected: three columns of cards and the card's details on the right",
+      "caption": "The board: columns in the middle, the selected card's details on the right."
+    },
+    "drag": {
+      "path": "/boards/spring-launch",
+      "size": [1504, 940],
+      "steps": [
+        { "drag": "button[aria-label^='Book the venue']", "by": [-480, -6], "hold": true }
+      ],
+      "alt": "A card mid-drag: a faded copy over a dashed outline where it will land",
+      "caption": "Mid-drag: a faded copy follows the pointer over the outline where the card will land."
+    },
+    "labels": {
+      "path": "/boards/spring-launch",
+      "size": [1504, 940],
+      "steps": [
+        { "click": "button[aria-label^='Write the announcement']" },
+        { "click": { "role": "button", "name": "Labels" } }
+      ],
+      "alt": "The card's Labels tab with five colored labels"
+    },
+    "phone": {
+      "path": "/boards/spring-launch",
+      "device": "Pixel 7",
+      "alt": "The board on a phone: one column at a time, with tabs to switch between them",
+      "caption": "On a phone: one column at a time."
+    }
+  },
+  "chapters": [
+    {
+      "title": "The short version",
+      "shots": ["board"],
+      "lines": [
+        ["reviewer", "So this pull request is a big one. Give me the short version."],
+        ["author", "You can now reorder cards on a Taskboard board by dragging them, within a column or across columns. Cards also get labels, and the board works on a phone."],
+        ["reviewer", "And it all works?"],
+        ["author", "Dragging and labels work. Filtering by label is not built yet, so its button says so when you click it."]
+      ]
+    },
+    {
+      "title": "Moving cards",
+      "shots": ["drag"],
+      "lines": [
+        ["reviewer", "What does a drag look like?"],
+        ["author", "A faded copy follows your pointer, and a dashed outline shows where the card will land."],
+        ["reviewer", "And without a mouse?"],
+        ["author", "Press M to move the selected card, then the arrow keys.", "Press the M key to move the selected card, then the arrow keys."]
+      ]
+    }
+  ]
+}

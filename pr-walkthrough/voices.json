@@ -1,0 +1,47 @@
+{
+  "breeze": {
+    "name": "Breeze TTS 2",
+    "cfg_scale": 3,
+    "seed": 42,
+    "reference": "I've been reading about this for a while now, and honestly, it's more interesting than I expected. Let me walk you through the main idea, one step at a time.",
+    "roles": {
+      "author": {
+        "clip": "male.wav",
+        "design": "A warm, thoughtful man in his thirties with a clear, relaxed voice and an easy, conversational delivery.",
+        "instruction": "Speak naturally and warmly, at an easy pace, like someone talking a colleague through their own work."
+      },
+      "reviewer": {
+        "clip": "female.wav",
+        "design": "A friendly, curious woman in her thirties with a clear, bright voice and an easy, conversational delivery.",
+        "instruction": "Speak naturally and with curiosity, at an easy pace, like a colleague asking about someone's work."
+      }
+    }
+  },
+  "piper": {
+    "source": "https://huggingface.co/rhasspy/piper-voices/resolve/c10ece1aade47bb51c153c893d14e5bf8e5b7117/",
+    "roles": {
+      "author": {
+        "id": "en_US-joe-medium",
+        "name": "Joe",
+        "license": "CC0",
+        "path": "en/en_US/joe/medium/",
+        "length_scale": 1.0,
+        "sha256": {
+          "onnx": "58afce0321b8d9c46d7cdf9c16500cc55a793b4220212dba6b70fb788b3baf06",
+          "json": "3d6d5410b3795cb1950595247ef8f06190719e6fdbfa3a2356d8ec368e1aad33"
+        }
+      },
+      "reviewer": {
+        "id": "en_US-kristin-medium",
+        "name": "Kristin",
+        "license": "public domain",
+        "path": "en/en_US/kristin/medium/",
+        "length_scale": 1.0,
+        "sha256": {
+          "onnx": "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4",
+          "json": "5681426d4aead22195de70531eeeeddb46493cfaffc5764b2ea3db73428b651c"
+        }
+      }
+    }
+  }
+}

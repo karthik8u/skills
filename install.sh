@@ -4,6 +4,7 @@
 #   git clone https://github.com/karthik8u/skills ~/.agents/skills && ~/.agents/skills/install.sh
 #
 # Each skill here is linked to this folder, not copied, so `git pull` updates it.
+# A skill that needs more than its files has a setup.sh, which this runs.
 # Run it again at any time; it leaves what is already in place alone.
 set -euo pipefail
 
@@ -35,6 +36,16 @@ for skill in "$repo"/*/SKILL.md; do
   name=$(basename "$(dirname "$skill")")
   link "$repo/$name" "$shared/$name"
   link "$shared/$name" "$claude/$name"
+done
+
+for setup in "$repo"/*/setup.sh; do
+  [[ -x $setup ]] || continue
+  name=$(basename "$(dirname "$setup")")
+  echo "Setting up $name"
+  if ! "$setup"; then
+    echo "$name: its setup did not finish. Fix what it reported, then run $setup" >&2
+    skipped=1
+  fi
 done
 
 if ! command -v npx >/dev/null; then

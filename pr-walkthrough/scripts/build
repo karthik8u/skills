@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Runs build.py under the skill's own Python environment, and installs that first on a machine without it.
+set -euo pipefail
+
+scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+python=${XDG_DATA_HOME:-$HOME/.local/share}/pr-walkthrough/venv/bin/python
+
+[[ -x $python ]] || "$scripts/../setup.sh" >&2
+exec "$python" "$scripts/build.py" "$@"

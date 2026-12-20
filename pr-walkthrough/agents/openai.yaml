@@ -1,0 +1,5 @@
+interface:
+  display_name: "PR walkthrough"
+  short_description: "Talk a pull request through in two voices"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,526 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{TITLE}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Syne:wght@600;700&display=swap">
+<style>
+  /* Layout: a sticky transport bar drawn as a video editor's timeline, one clip per chapter,
+     then the transcript with a sticky chapter index beside it. */
+  :root {
+    color-scheme: dark;
+    --bg: oklch(0.15 0.014 210);
+    --bg-deep: oklch(0.1 0.01 210);
+    --surface: oklch(0.21 0.016 210);
+    --surface-2: oklch(0.25 0.017 210);
+    --clip: oklch(0.3 0.03 215);
+    --clip-played: oklch(0.4 0.045 215);
+    --line: oklch(1 0 0 / 0.1);
+    --text: oklch(0.95 0.008 200);
+    --muted: oklch(0.76 0.015 205);
+    --faint: oklch(0.64 0.015 205);
+    --lamp: oklch(0.84 0.12 85);
+    --lamp-ink: oklch(0.22 0.04 85);
+    --focus: oklch(0.84 0.12 85);
+    --font-display: "Syne", "Manrope", system-ui, sans-serif;
+    --font-text: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 16px/1.6 var(--font-text);
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 20px; }
+
+  /* Intro */
+  .intro { display: grid; gap: 14px; padding-block: 48px 28px; }
+  .eyebrow {
+    margin: 0;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--faint);
+  }
+  h1 {
+    margin: 0;
+    font: 700 clamp(34px, 6vw, 56px)/1.05 var(--font-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .lede { margin: 0; max-width: 62ch; color: var(--muted); font-size: 17px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+  .facts a { color: var(--text); text-underline-offset: 3px; }
+
+  /* Transport: sticky, styled after a video editor's timeline bar */
+  .transport {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+    background: var(--bg-deep);
+    border-block: 1px solid var(--line);
+  }
+  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding-block: 12px 10px; }
+  .play {
+    display: grid; place-items: center;
+    width: 52px; height: 52px; border: 0; border-radius: 50%;
+    background: var(--lamp); color: var(--lamp-ink);
+    cursor: pointer;
+    transition: transform 160ms var(--ease);
+  }
+  .play:active { transform: scale(0.96); }
+  .play svg { width: 20px; height: 20px; }
+  .play .icon-pause { display: none; }
+  .play[aria-pressed="true"] .icon-play { display: none; }
+  .play[aria-pressed="true"] .icon-pause { display: block; }
+  .now { min-width: 0; display: grid; gap: 2px; }
+  .now-chapter { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+  .clock { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .clock b { color: var(--text); font-weight: 600; }
+  .tools { display: flex; gap: 6px; }
+  .tool {
+    min-height: 36px; padding: 0 12px;
+    border: 0; border-radius: 999px;
+    background: oklch(1 0 0 / 0.06); box-shadow: inset 0 0 0 1px var(--line);
+    font-size: 13px; font-weight: 600; color: var(--muted);
+    cursor: pointer; font-variant-numeric: tabular-nums;
+  }
+  .tool[aria-pressed="true"] { color: var(--text); background: oklch(1 0 0 / 0.12); }
+
+  .track { position: relative; padding-block: 0 14px; touch-action: none; cursor: pointer; }
+  .ruler { position: relative; height: 18px; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ruler span { position: absolute; top: 0; transform: translateX(-50%); }
+  .ruler span:first-child { transform: none; }
+  .lane { display: flex; gap: 2px; height: 34px; }
+  .clip {
+    position: relative; min-width: 0; overflow: hidden;
+    border-radius: 6px;
+    background: var(--clip);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .clip .fill { position: absolute; inset: 0; background: var(--clip-played); transform-origin: left; transform: scaleX(0); }
+  .clip .name {
+    position: relative; display: block; padding: 0 8px;
+    font-size: 12px; font-weight: 600; line-height: 34px; color: var(--muted);
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .clip.current { box-shadow: inset 0 0 0 2px var(--lamp); }
+  .clip.current .name { color: var(--text); }
+  .playhead {
+    position: absolute; top: 14px; bottom: 8px; left: 0; width: 2px; margin-left: -1px;
+    background: var(--lamp); pointer-events: none;
+  }
+  .playhead::before {
+    content: ""; position: absolute; top: -2px; left: 50%;
+    width: 12px; height: 12px; margin-left: -6px; border-radius: 3px 3px 6px 6px;
+    background: var(--lamp);
+  }
+
+  /* Body: chapter index and transcript */
+  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 48px; padding-block: 36px 64px; }
+  .index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 136px); align-self: start; }
+  .index h2, .label {
+    margin: 0 0 10px;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint);
+  }
+  .index ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .index button {
+    display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: baseline;
+    width: 100%; padding: 8px 10px; border: 0; border-radius: 8px;
+    background: transparent; text-align: start; cursor: pointer;
+    color: var(--muted); font-size: 14px; line-height: 1.35;
+  }
+  .index .num, .index .at { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .index button[aria-current="true"] { background: var(--surface); color: var(--text); }
+  .index button[aria-current="true"] .num { color: var(--lamp); }
+
+  .transcript { display: grid; gap: 56px; min-width: 0; }
+  .chapter { display: grid; gap: 18px; scroll-margin-top: 150px; }
+  .chapter-head { display: flex; align-items: baseline; gap: 14px; }
+  .chapter-head .at { font-size: 13px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .chapter h2 { margin: 0; font: 700 26px/1.2 var(--font-display); text-wrap: balance; }
+  figure { margin: 0; }
+  .shot {
+    display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden;
+    background: var(--bg-deep); cursor: zoom-in;
+    box-shadow: 0 0 0 1px oklch(1 0 0 / 0.1), 0 12px 32px oklch(0 0 0 / 0.35);
+  }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot.phone { max-width: 340px; }
+  .shot.tablet { max-width: 520px; }
+  figcaption { margin-top: 10px; font-size: 13px; color: var(--faint); }
+
+  .lines { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .line {
+    display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px;
+    margin-inline: -12px; padding: 10px 12px; border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 150ms var(--ease), color 150ms var(--ease);
+  }
+  .stamp {
+    align-self: start; margin-top: 3px; padding: 0; border: 0; background: none;
+    font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; text-align: start; cursor: pointer;
+  }
+  .who { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+  .line[data-role="author"] .who { color: var(--lamp); }
+  .say { margin: 2px 0 0; max-width: 64ch; text-wrap: pretty; }
+  .line[data-role="reviewer"] .say { color: var(--muted); }
+  .transcript[data-live] .line .say { color: var(--faint); }
+  .transcript[data-live] .line.current { background: var(--surface); }
+  .transcript[data-live] .line.current .say { color: var(--text); }
+
+  .note { padding-block: 0 48px; font-size: 13px; color: var(--faint); }
+
+  dialog {
+    width: min(1400px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+    padding: 0; border: 0; border-radius: 14px; overflow: auto;
+    background: var(--bg-deep); color: var(--text);
+  }
+  dialog::backdrop { background: oklch(0 0 0 / 0.75); }
+  dialog img { display: block; width: 100%; height: auto; }
+  dialog .close {
+    position: sticky; top: 10px; float: right; margin: 10px 10px -46px 0; z-index: 1;
+    min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px;
+    background: var(--surface-2); font-weight: 600; cursor: pointer;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .line:hover { background: oklch(1 0 0 / 0.04); }
+    .index button:hover { color: var(--text); }
+    .tool:hover { color: var(--text); }
+  }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .index { position: static; }
+    .index ol { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+    .clip .name { font-size: 0; }
+    .clip .name::before { content: attr(data-n); font-size: 12px; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding-inline: 16px; }
+    .intro { padding-block: 32px 22px; }
+    .bar { grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+    .tools { grid-column: 1 / -1; }
+    .play { width: 46px; height: 46px; }
+    .line { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .stamp { margin: 0; }
+    .chapter h2 { font-size: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .play, .line { transition: none; }
+    .play:active { transform: none; }
+  }
+</style>
+<!-- body -->
+<div lang="en">
+
+<header class="wrap intro">
+  <p class="eyebrow" id="eyebrow"></p>
+  <h1 id="name"></h1>
+  <p class="lede" id="lede"></p>
+  <ul class="facts" role="list">
+    <li id="length"></li>
+    <li id="contents"></li>
+    <li><a id="link">Open the pull request</a></li>
+  </ul>
+</header>
+
+<div class="transport" id="transport">
+  <div class="wrap">
+    <div class="bar">
+      <button class="play" id="play" type="button" aria-pressed="false" aria-label="Play">
+        <svg class="icon-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.8v12.4c0 .8.9 1.3 1.6.8l9.3-6.2c.6-.4.6-1.2 0-1.6L7.6 3c-.7-.5-1.6 0-1.6.8Z" fill="currentColor"/></svg>
+        <svg class="icon-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="3.5" width="4" height="13" rx="1.2" fill="currentColor"/><rect x="11.5" y="3.5" width="4" height="13" rx="1.2" fill="currentColor"/></svg>
+      </button>
+      <div class="now">
+        <span class="now-chapter" id="nowChapter"></span>
+        <span class="clock"><b id="clockNow">0:00</b> / <span id="clockAll"></span></span>
+      </div>
+      <div class="tools">
+        <button class="tool" id="back" type="button" aria-label="Back 10 seconds">−10 s</button>
+        <button class="tool" id="speed" type="button" aria-label="Playback speed 1×">1×</button>
+        <button class="tool" id="follow" type="button" aria-pressed="true">Follow along</button>
+      </div>
+    </div>
+    <div class="track" id="track" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuenow="0" aria-valuetext="0:00">
+      <div class="ruler" id="ruler" aria-hidden="true"></div>
+      <div class="lane" id="lane" aria-hidden="true"></div>
+      <div class="playhead" id="playhead" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap layout">
+  <nav class="index" aria-label="Chapters">
+    <h2>Chapters</h2>
+    <ol id="index" role="list"></ol>
+  </nav>
+  <article class="transcript" id="transcript" aria-label="Transcript"></article>
+</main>
+
+<p class="wrap note" id="credits"></p>
+
+<dialog id="viewer" aria-label="Screenshot">
+  <button class="close" id="viewerClose" type="button">Close</button>
+  <img id="viewerImg" alt="">
+</dialog>
+
+<audio id="audio" src="walkthrough.mp3" preload="metadata"></audio>
+
+<script>
+const DATA = {{DATA}};
+
+const $ = (id) => document.getElementById(id);
+const audio = $("audio"), track = $("track"), lane = $("lane"), playhead = $("playhead");
+const duration = DATA.duration;
+const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Header and credits.
+const shotCount = new Set(DATA.chapters.flatMap((c) => c.shots)).size;
+$("eyebrow").textContent = `Pull request ${DATA.pr} · ${DATA.subject}`;
+$("name").textContent = DATA.name;
+$("lede").textContent = DATA.lede;
+$("length").textContent = duration < 90 ? `${Math.round(duration)} seconds` : `About ${Math.round(duration / 60)} minutes`;
+$("contents").textContent = `${DATA.chapters.length} chapters${shotCount ? ", with screenshots" : ""}`;
+$("link").href = DATA.url;
+$("credits").textContent = `${DATA.credit}${shotCount ? " Screenshots come from the pull request's branch." : ""}`;
+track.setAttribute("aria-valuemax", String(Math.ceil(duration)));
+
+// Flatten lines and give each chapter its end.
+const lines = [];
+DATA.chapters.forEach((c, ci) => {
+  c.end = ci + 1 < DATA.chapters.length ? DATA.chapters[ci + 1].start : duration;
+  c.lines.forEach((l) => lines.push({ ...l, chapter: ci }));
+});
+
+// Ruler: a tick each minute, or every 15 seconds for a short walkthrough.
+const step = duration > 150 ? 60 : 15;
+for (let s = 0; s < duration; s += step) {
+  const mark = document.createElement("span");
+  mark.style.left = `${(s / duration) * 100}%`;
+  mark.textContent = fmt(s);
+  $("ruler").append(mark);
+}
+
+// Lane: one clip per chapter, as wide as the chapter is long.
+const clips = DATA.chapters.map((c, ci) => {
+  const clip = document.createElement("div");
+  clip.className = "clip";
+  clip.style.flex = `${c.end - c.start} 1 0`;
+  clip.innerHTML = `<span class="fill"></span><span class="name" data-n="${ci + 1}"></span>`;
+  clip.querySelector(".name").textContent = c.title;
+  lane.append(clip);
+  return clip;
+});
+
+// Chapter index.
+const indexButtons = DATA.chapters.map((c, ci) => {
+  const li = document.createElement("li");
+  const b = document.createElement("button");
+  b.type = "button";
+  b.innerHTML = `<span class="num">${ci + 1}</span><span class="t"></span><span class="at">${fmt(c.start)}</span>`;
+  b.querySelector(".t").textContent = c.title;
+  b.addEventListener("click", () => { seek(c.start); play(); });
+  li.append(b);
+  $("index").append(li);
+  return b;
+});
+
+// Transcript, with each chapter's screenshots at its head.
+const frame = (shot) => (shot.width <= 500 ? "phone" : shot.width <= 1000 ? "tablet" : "");
+const lineEls = [];
+DATA.chapters.forEach((c, ci) => {
+  const section = document.createElement("section");
+  section.className = "chapter";
+  section.id = `chapter-${ci + 1}`;
+  const head = document.createElement("div");
+  head.className = "chapter-head";
+  head.innerHTML = `<span class="at">${fmt(c.start)}</span><h2></h2>`;
+  head.querySelector("h2").textContent = `${ci + 1}. ${c.title}`;
+  section.append(head);
+  c.shots.forEach((name, si) => {
+    const shot = DATA.shots[name];
+    if (!shot) return;
+    const fig = document.createElement("figure");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `shot ${frame(shot)}`;
+    btn.setAttribute("aria-label", `Enlarge screenshot: ${shot.alt}`);
+    const img = document.createElement("img");
+    img.src = shot.file;
+    img.alt = shot.alt;
+    img.width = shot.width;
+    img.height = shot.height;
+    img.loading = ci < 2 ? "eager" : "lazy";
+    btn.append(img);
+    btn.addEventListener("click", () => openViewer(img.src, shot.alt));
+    fig.append(btn);
+    if (shot.caption) {
+      const cap = document.createElement("figcaption");
+      cap.textContent = shot.caption;
+      fig.append(cap);
+    }
+    section.append(fig);
+  });
+  const ul = document.createElement("ul");
+  ul.className = "lines";
+  ul.setAttribute("role", "list");
+  c.lines.forEach((l) => {
+    const li = document.createElement("li");
+    li.className = "line";
+    li.dataset.role = l.role;
+    li.innerHTML = `<button class="stamp" type="button">${fmt(l.start)}</button><div><span class="who"></span><p class="say"></p></div>`;
+    li.querySelector(".stamp").setAttribute("aria-label", `Play from ${fmt(l.start)}`);
+    li.querySelector(".who").textContent = DATA.names[l.role];
+    li.querySelector(".say").textContent = l.text;
+    li.addEventListener("click", () => {
+      if (getSelection().toString()) return;
+      seek(l.start); play();
+    });
+    ul.append(li);
+    lineEls.push(li);
+  });
+  section.append(ul);
+  $("transcript").append(section);
+});
+
+// Playback.
+let follow = true, currentLine = -1, currentChapter = -1;
+const play = () => audio.play().catch(() => {});
+const seek = (t) => { audio.currentTime = Math.min(Math.max(t, 0), duration - 0.1); render(); };
+$("play").addEventListener("click", () => (audio.paused ? play() : audio.pause()));
+$("back").addEventListener("click", () => seek(audio.currentTime - 10));
+const speeds = [1, 1.25, 1.5];
+$("speed").addEventListener("click", () => {
+  const next = speeds[(speeds.indexOf(audio.playbackRate) + 1) % speeds.length];
+  audio.playbackRate = next;
+  $("speed").textContent = `${next}×`;
+  $("speed").setAttribute("aria-label", `Playback speed ${next}×`);
+});
+$("follow").addEventListener("click", () => {
+  follow = !follow;
+  $("follow").setAttribute("aria-pressed", String(follow));
+  if (follow) scrollToLine(currentLine);
+});
+// Scrolling by hand stops following, so the page doesn't pull the reader back. A scroll is by hand
+// when input that scrolls came just before it: a wheel, a finger, a scrolling key or a press on the
+// scrollbar. The page's own scrolls have none, so they never count, even while one is under way.
+const scrollKeys = ["PageUp", "PageDown", "ArrowUp", "ArrowDown", "Home", "End"];
+let byHandUntil = 0;
+const byHand = () => { byHandUntil = performance.now() + 1000; };
+addEventListener("wheel", byHand, { passive: true });
+addEventListener("touchmove", byHand, { passive: true });
+addEventListener("keydown", (e) => {
+  if (scrollKeys.includes(e.key) && !e.target.closest?.("input, textarea, select, [role=slider]")) byHand();
+});
+addEventListener("pointerdown", (e) => { if (e.target === document.documentElement) byHand(); });
+addEventListener("scroll", () => {
+  if (performance.now() > byHandUntil) return;
+  if (follow && !audio.paused) { follow = false; $("follow").setAttribute("aria-pressed", "false"); }
+}, { passive: true });
+
+function scrollToLine(i) {
+  if (i < 0) return;
+  lineEls[i].scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+}
+
+function render() {
+  const t = audio.currentTime;
+  const pct = (t / duration) * 100;
+  playhead.style.left = `${pct}%`;
+  $("clockNow").textContent = fmt(t);
+  track.setAttribute("aria-valuenow", String(Math.round(t)));
+  track.setAttribute("aria-valuetext", fmt(t));
+
+  let ci = DATA.chapters.findIndex((c) => t >= c.start && t < c.end);
+  if (ci < 0) ci = t < DATA.chapters[0].start ? 0 : DATA.chapters.length - 1;
+  DATA.chapters.forEach((c, i) => {
+    const f = Math.min(1, Math.max(0, (t - c.start) / (c.end - c.start)));
+    clips[i].firstChild.style.transform = `scaleX(${f})`;
+  });
+  if (ci !== currentChapter) {
+    clips[currentChapter]?.classList.remove("current");
+    indexButtons[currentChapter]?.removeAttribute("aria-current");
+    clips[ci].classList.add("current");
+    indexButtons[ci].setAttribute("aria-current", "true");
+    $("nowChapter").textContent = `${ci + 1}. ${DATA.chapters[ci].title}`;
+    currentChapter = ci;
+  }
+
+  let li = -1;
+  for (let i = 0; i < lines.length; i++) { if (lines[i].start <= t + 0.05) li = i; else break; }
+  if (li !== currentLine) {
+    lineEls[currentLine]?.classList.remove("current");
+    lineEls[li]?.classList.add("current");
+    currentLine = li;
+    if (follow && !audio.paused) scrollToLine(li);
+  }
+}
+
+let raf = 0;
+const tick = () => { render(); raf = requestAnimationFrame(tick); };
+audio.addEventListener("play", () => {
+  $("play").setAttribute("aria-pressed", "true");
+  $("play").setAttribute("aria-label", "Pause");
+  $("transcript").dataset.live = "";
+  cancelAnimationFrame(raf); tick();
+});
+audio.addEventListener("pause", () => {
+  $("play").setAttribute("aria-pressed", "false");
+  $("play").setAttribute("aria-label", "Play");
+  cancelAnimationFrame(raf); render();
+});
+audio.addEventListener("ended", () => { delete $("transcript").dataset.live; });
+audio.addEventListener("seeked", render);
+
+// Scrubbing on the lane, and the keyboard on the slider.
+const timeAt = (x) => { const r = lane.getBoundingClientRect(); return ((x - r.left) / r.width) * duration; };
+track.addEventListener("pointerdown", (e) => {
+  track.setPointerCapture(e.pointerId);
+  seek(timeAt(e.clientX));
+  const move = (ev) => seek(timeAt(ev.clientX));
+  const ends = ["pointerup", "pointercancel", "lostpointercapture"];
+  const up = () => { track.removeEventListener("pointermove", move); ends.forEach((type) => track.removeEventListener(type, up)); };
+  track.addEventListener("pointermove", move);
+  ends.forEach((type) => track.addEventListener(type, up));
+});
+track.addEventListener("keydown", (e) => {
+  const t = audio.currentTime;
+  const starts = DATA.chapters.map((c) => c.start);
+  const moves = {
+    ArrowLeft: t - 5, ArrowRight: t + 5, ArrowDown: t - 5, ArrowUp: t + 5, Home: 0, End: duration,
+    PageUp: [...starts].reverse().find((s) => s < t - 1) ?? 0,
+    PageDown: starts.find((s) => s > t + 0.5) ?? t,
+  };
+  if (e.key in moves) { e.preventDefault(); seek(moves[e.key]); }
+});
+// Space plays and pauses anywhere except on a control, which Space already presses.
+addEventListener("keydown", (e) => {
+  if (e.key !== " " || e.target.closest("button, input, textarea, select, [role=slider], dialog")) return;
+  e.preventDefault();
+  audio.paused ? play() : audio.pause();
+});
+
+// Remember where this listener stopped.
+const KEY = `walkthrough-${DATA.pr}-position`;
+try {
+  const saved = Number(localStorage.getItem(KEY));
+  if (saved > 5 && saved < duration - 5) audio.currentTime = saved;
+} catch {}
+setInterval(() => { try { if (!audio.paused) localStorage.setItem(KEY, String(audio.currentTime)); } catch {} }, 3000);
+audio.addEventListener("loadedmetadata", render);
+$("clockAll").textContent = fmt(duration);
+render();
+
+// Screenshot viewer.
+const viewer = $("viewer");
+function openViewer(src, alt) { $("viewerImg").src = src; $("viewerImg").alt = alt; viewer.showModal(); }
+$("viewerClose").addEventListener("click", () => viewer.close());
+viewer.addEventListener("click", (e) => { if (e.target === viewer) viewer.close(); });
+</script>
+</div>
