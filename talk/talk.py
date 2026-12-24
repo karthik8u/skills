@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 import queue
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -44,6 +45,9 @@ MODELS = {
 }
 # On a Mac Whisper runs on the CPU, so the default there is a model that is quick on it.
 MODEL = os.environ.get("TALK_MODEL") or ("small" if MAC else "large-v3-turbo")
+# Left to choose, PortAudio may take buffers of under a millisecond on macOS. Those can stall, and
+# the speaker then repeats the last sound until the stream ends. This many seconds is plenty.
+MAC_LATENCY = 0.1
 MIC_SETTINGS = ("System Settings > Privacy & Security > Microphone: turn on the app this runs in "
                 "(Terminal, iTerm, Claude...), then quit and reopen that app")
 
@@ -87,7 +91,9 @@ def play(wave, rate):
     """Play mono 16-bit samples."""
     if MAC:
         import sounddevice
-        sounddevice.play(wave, rate, blocking=True)
+        sounddevice.play(wave, rate, latency=MAC_LATENCY)
+        time.sleep(len(wave) / rate + 2 * MAC_LATENCY)
+        sounddevice.stop()  # by the clock, so that a stalled stream cannot go on sounding
     else:
         subprocess.run(["pacat", "--raw", f"--rate={rate}", "--format=s16le", "--channels=1",
                         "--client-name=talk"], input=wave.tobytes(), check=False)
@@ -124,7 +130,7 @@ class MacMic:
         self.pending = b""
         try:
             self.stream = sounddevice.RawInputStream(
-                samplerate=RATE, channels=1, dtype="int16",
+                samplerate=RATE, channels=1, dtype="int16", latency=MAC_LATENCY,
                 callback=lambda data, *_: self.blocks.put(bytes(data)))
             self.stream.start()
         except sounddevice.PortAudioError as error:
@@ -300,6 +306,9 @@ def main():
     parser.add_argument("--hint", help="words likely to come up, to help spell them right")
     parser.add_argument("--wav", help="transcribe this file instead of the mic (for testing)")
     args = parser.parse_args()
+    if MAC:  # when the agent stops this command, stop the voice too instead of leaving it talking
+        for stop in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(stop, lambda number, _: sys.exit(128 + number))
 
     if args.action == "say":
         say(args.text)
