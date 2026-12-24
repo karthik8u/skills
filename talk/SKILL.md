@@ -17,17 +17,16 @@ One exchange is one command; give it a ten-minute timeout, since it waits for th
 
 It speaks the line, plays a high tone, listens until the user has been quiet for 2.5 seconds, plays a low tone, and prints what they said. Both models run locally.
 
-## Requirements
-
-Self-contained: `read-aloud` (the speech engine) is bundled next to `talk.py`.
-
-- Python packages: `faster-whisper`, `numpy` (a GPU is used when available, CPU otherwise)
-- PulseAudio (`parec`/`pacat`) and a microphone
-- Speech: the bundled `read-aloud` uses a local Breeze TTS 2 server (`breeze-tts.service`, voices in `~/.local/share/breeze-tts/voices/`) with a Piper fallback (`~/.local/share/piper/`); configure voice/instruction in `~/.config/read-aloud/config.json`. See `README.md`.
-
 - `say "<line>"` speaks without listening: a sign-off, or a remark before a long piece of work.
 - `--silence 4` gives a user who thinks aloud more room.
 - `(nothing heard)`: ask once more; on a second miss, carry on in text.
+
+## Setup
+
+It runs on macOS and Linux. When a command says talk is not set up, or fails for a missing package, model or program, run `~/.agents/skills/talk/setup.sh`: it installs what is missing and ends by checking everything. Tell the user first, since the first run downloads about 600 MB on a Mac and more on Linux. `talk.py check` repeats only the check, without using the mic.
+
+- A failed check names its own fix. Pass on to the user what only they can do: a command that needs sudo, or a macOS setting.
+- On macOS the first exchange asks for the microphone. When it reports that "the microphone sent only silence", the user must allow the app you run in under System Settings > Privacy & Security > Microphone, and reopen that app.
 
 ## On screen
 

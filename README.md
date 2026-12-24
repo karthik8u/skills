@@ -78,23 +78,43 @@ lockfile). For an app that starts another way, start it and pass `--base-url <ur
 - `index.html` plays when opened in a browser. `artifact.html` is the same page for a publisher
   that adds its own document around it, as Claude Code does when it publishes a private page.
 
-## Installing the talk skill
+## The talk skill
 
-Copy `talk/` into your agent skills directory (e.g. `~/.agents/skills/talk/`). It is
-self-contained: the speech engine (`read-aloud`) ships inside the skill.
+It runs on macOS (14 or newer on Apple silicon, 13 or newer on Intel) and on Linux with glibc 2.28
+or newer. `talk/setup.sh` installs everything the skill needs, and `install.sh` runs it. To set up
+only this skill, run `~/.agents/skills/talk/setup.sh`. It uses no sudo, changes no shell profile,
+and can be run again at any time. It installs into `~/.local/share/claude-talk`:
 
-Dependencies:
+- A private copy of [uv](https://docs.astral.sh/uv/), which brings its own Python.
+- The Python packages in `talk/requirements.txt`, each pinned and checked against its hash.
+- A [Whisper](https://github.com/SYSTRAN/faster-whisper) model, pinned to one revision and checked
+  against its SHA-256: `small` (0.5 GB) on a Mac, `large-v3-turbo` (1.6 GB) on Linux. Set
+  `TALK_MODEL` to use another one, which is downloaded the first time it is used.
+- On x86-64 Linux with an NVIDIA graphics card, the CUDA library Whisper needs (0.6 GB).
 
-- `python3` with `faster-whisper` and `numpy` (GPU optional; falls back to CPU). When
-  `~/.local/share/claude-talk/venv` exists, `talk.py` runs under its Python, so the
-  packages can live there.
-- PulseAudio (`parec`, `pacat`), a microphone, and `ffmpeg` (only for `talk.py --wav`)
-- A local voice for `read-aloud`: a Breeze TTS 2 server (`breeze-tts.service` with
-  `~/.local/share/breeze-tts/voices/{male,female}.wav` + `reference.txt`), and/or a
-  Piper install at `~/.local/share/piper/` (`venv/` + `voices/en_US-lessac-medium.onnx`)
-  as fallback. Optional `~/.config/read-aloud/config.json`:
+It ends with `talk.py check`, which says what works and what does not without using the microphone.
+
+**On a Mac**
+
+- macOS asks for the microphone the first time the skill listens. The permission belongs to the app
+  the agent runs in (Terminal, iTerm, Claude and so on), so each app asks once. If you refused, turn
+  it on under System Settings > Privacy & Security > Microphone, then quit and reopen the app.
+- It speaks with the voice chosen in System Settings > Accessibility > Spoken Content (Read & Speak
+  on newer versions). An Enhanced or Premium voice downloaded there sounds far more natural.
+  `TALK_VOICE=Samantha` picks a voice by name; `say -v '?'` lists them.
+
+**On Linux**
+
+- `parec`, `pacat` and `paplay` come from your package manager, and setup tells you when they are
+  missing: `pulseaudio-utils` on Debian, Ubuntu and Fedora, `libpulse` on Arch. They work with
+  PulseAudio and PipeWire.
+- It speaks through the bundled `read-aloud`, with Breeze TTS 2 when the machine has it
+  (`pr-walkthrough/setup.sh --breeze`) and with Piper otherwise. Without either, setup installs
+  Piper and its Lessac voice into `~/.local/share/piper`; that voice is trained on data licensed only
+  for research or non-commercial use.
+- Optional `~/.config/read-aloud/config.json` for Breeze:
   `{"voice": "male", "instruction": "...", "unload_after_minutes": 10}`.
+- The highlight-to-speech part of `read-aloud` (without `--worker`) assumes Hyprland (`hyprctl`,
+  `wl-paste`). The talk skill does not use it.
 
-The highlight-to-speech part of `read-aloud` (without `--worker`) assumes Hyprland
-(`hyprctl`, `wl-paste`); `talk.py` only uses it in `--worker` mode, which needs none
-of that.
+Then try it: `~/.agents/skills/talk/talk.py ask "Can you hear me?"`

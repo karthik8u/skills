@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -22,7 +23,8 @@ STATE = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}')) / 'p
 STATE.mkdir(mode=0o700, exist_ok=True)
 
 def notify(message):
-    subprocess.run(['notify-send', 'Read aloud', message], check=False)
+    if shutil.which('notify-send'):
+        subprocess.run(['notify-send', 'Read aloud', message], check=False)
 
 def chunks(text, limit=400):
     """Group sentences into requests well under the server's generation cap."""
@@ -57,6 +59,8 @@ def breeze_request(text, config):
 
 def user_manager(*command):
     """Reach the login session's user manager, even from Prism's private runtime dir."""
+    if not shutil.which(command[0]):
+        return False
     uid = os.getuid()
     env = dict(os.environ, XDG_RUNTIME_DIR=f'/run/user/{uid}',
                DBUS_SESSION_BUS_ADDRESS=f'unix:path=/run/user/{uid}/bus')
