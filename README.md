@@ -3,6 +3,7 @@
 Pi/agent skills:
 
 - **brief** – Answer in at most 3 short, plain-language sentences with no jargon. Invoke with `/brief`.
+- **explain** – Explain how a system works with a clear visual and a concise walkthrough. Invoke with `$explain` in Codex.
 - **talk** – Hold an out-loud voice conversation, one question at a time. Invoke with `/talk`.
 - **code-walkthrough** – Publish a plain-language walkthrough of a code change as a page that follows the code in the order it runs. Claude Code only: it publishes with the Artifact tool.
 - **pr-walkthrough** – Talk a pull request through in two voices, as a page with audio, a synced transcript and screenshots. Invoke with `/pr-walkthrough 56` in Claude Code or `$pr-walkthrough 56` in Codex.
